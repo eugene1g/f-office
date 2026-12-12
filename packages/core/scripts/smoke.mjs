@@ -87,7 +87,7 @@ function makeZip(entries) {
   return new Uint8Array(Buffer.concat([...locals, ...centrals, eocd]));
 }
 
-const sampleDocx = makeZip([
+const sampleEntries = [
   [
     "[Content_Types].xml",
     '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
@@ -100,7 +100,8 @@ const sampleDocx = makeZip([
     "word/document.xml",
     '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="48"/></w:rPr><w:t>Hello F-Office</w:t></w:r></w:p></w:body></w:document>',
   ],
-]);
+];
+const sampleDocx = makeZip(sampleEntries);
 
 await init();
 assert.ok(wasmMemoryBytes() > 0, "expected wasmMemoryBytes() > 0 after init()");
@@ -114,6 +115,26 @@ const renderer = new Renderer();
 try {
   const carlito = readFileSync(path.join(repoDir, "tests", "fonts", "Carlito-Regular.ttf"));
   assert.equal(renderer.addFont(new Uint8Array(carlito)), 1);
+
+  // Carlito can stand in for Calibri, but word-win does not list Carlito itself.
+  const customDocx = makeZip(
+    sampleEntries.map(([name, xml]) => [name, xml.replaceAll("Calibri", "Carlito")]),
+  );
+  const installedFonts = ["Carlito", "carlito", "calibri"];
+  function needsCarlito(doc) {
+    try {
+      return doc.fontNeeds().some((need) => need.family === "Carlito");
+    } finally {
+      doc.free();
+    }
+  }
+  assert.equal(needsCarlito(renderer.openDocx(customDocx, { installedFonts })), false);
+  assert.equal(needsCarlito(renderer.openDocx(customDocx, { installedFonts, limits: "mobile" })), false);
+  assert.equal(
+    needsCarlito(renderer.openDocxSource(createMemorySource(customDocx), { installedFonts })),
+    false,
+  );
+  assert.equal(needsCarlito(renderer.openDocx(customDocx)), true);
 
   const doc = renderer.openDocx(sampleDocx, { target: "word-win", limits: "mobile" });
   try {

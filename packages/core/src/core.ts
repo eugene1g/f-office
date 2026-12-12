@@ -474,10 +474,11 @@ export class Renderer implements Disposable {
     const target = options?.target ?? DEFAULT_TARGET;
     const now = options?.now;
     const markupMode = options?.markupMode;
+    const installedFonts = options?.installedFonts;
     const raw =
       options?.limits === "mobile"
-        ? this.#raw.openDocxMobile(docx, target, now, markupMode)
-        : this.#raw.openDocx(docx, target, now, markupMode);
+        ? this.#raw.openDocxMobile(docx, target, now, markupMode, installedFonts)
+        : this.#raw.openDocx(docx, target, now, markupMode, installedFonts);
     return new Document(raw);
   }
 
@@ -498,6 +499,7 @@ export class Renderer implements Disposable {
       now,
       mobile,
       markupMode,
+      options?.installedFonts,
     );
     return new Document(raw);
   }

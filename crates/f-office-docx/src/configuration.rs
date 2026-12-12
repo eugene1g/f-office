@@ -14,6 +14,7 @@ use std::fmt;
 use std::num::NonZeroU32;
 use std::str::FromStr;
 
+use f_office_fonts::FamilyName;
 use serde::{Deserialize, Serialize};
 
 mod separators;
@@ -192,6 +193,36 @@ impl Configuration {
     #[must_use]
     pub fn of(target: Target) -> Self {
         crate::profile::defaults(target)
+    }
+
+    /// Marks the families as installed, using the spelling of the target's font listing when
+    /// it has the family. Word compares family names without regard to ASCII case, but the
+    /// configuration's keys are case-sensitive.
+    ///
+    /// # Errors
+    /// Returns an error when the configuration has no target or its profile cannot be read.
+    pub fn install_fonts(
+        &mut self,
+        families: impl IntoIterator<Item = String>,
+    ) -> Result<(), Error> {
+        let profile = crate::profile::Profile::of(self.target.ok_or(Error::Missing("target"))?)?;
+        let environment = profile.shared_font_environment();
+        let listed = environment.available();
+        let names: BTreeSet<_> = families.into_iter().map(FamilyName::new).collect();
+        self.fonts
+            .installed
+            .retain(|key, _| !names.contains(&FamilyName::new(key)));
+        for name in names {
+            let family = listed
+                .binary_search(&name)
+                .ok()
+                .and_then(|i| listed.get(i))
+                .unwrap_or(&name);
+            self.fonts
+                .installed
+                .insert(family.as_str().to_owned(), true);
+        }
+        Ok(())
     }
 
     /// The configuration that `layers` give, each laid over the ones before it key by key, and

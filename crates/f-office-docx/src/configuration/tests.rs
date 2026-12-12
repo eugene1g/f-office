@@ -20,6 +20,19 @@ fn gives_each_target_the_defaults_of_its_profile() {
 }
 
 #[test]
+fn installs_each_family_once_with_the_targets_spelling() {
+    let mut win = Configuration::of("word-win".parse().unwrap());
+    win.fonts.installed.insert("CARLITO".to_owned(), false);
+    win.fonts.installed.insert("Arial".to_owned(), false);
+    win.install_fonts(["calibri", "CALIBRI", "Carlito"].map(str::to_owned))
+        .unwrap();
+    assert_eq!(win.fonts.installed.len(), 3);
+    assert!(win.fonts.installed["Calibri"]);
+    assert!(win.fonts.installed["Carlito"]);
+    assert!(!win.fonts.installed["Arial"]);
+}
+
+#[test]
 fn gives_word_for_windows_the_screen_of_its_machine() {
     let win = Configuration::of("word-win".parse().unwrap());
     let sides = |across, down| Some([across, down].map(|side| NonZeroU32::new(side).unwrap()));

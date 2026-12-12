@@ -28,6 +28,61 @@ fn js(error: &Error) -> JsError {
 #[derive(Debug, Default)]
 pub struct JsRenderer(pub(crate) Renderer);
 
+// JavaScript can omit the final argument. Keep the original arity for Rust callers too.
+impl JsRenderer {
+    /// Opens a document with the target's default font listing.
+    ///
+    /// # Errors
+    /// As for [`Self::open_docx_with_fonts`].
+    pub fn open_docx(
+        &self,
+        docx: &[u8],
+        target: Option<String>,
+        now: Option<String>,
+        markup_mode: Option<String>,
+    ) -> Result<JsDocument, JsError> {
+        self.open_docx_with_fonts(docx, target, now, markup_mode, None)
+    }
+
+    /// Opens a document with mobile limits and the target's default font listing.
+    ///
+    /// # Errors
+    /// As for [`Self::open_docx_mobile_with_fonts`].
+    pub fn open_docx_mobile(
+        &self,
+        docx: &[u8],
+        target: Option<String>,
+        now: Option<String>,
+        markup_mode: Option<String>,
+    ) -> Result<JsDocument, JsError> {
+        self.open_docx_mobile_with_fonts(docx, target, now, markup_mode, None)
+    }
+
+    /// Opens a byte source with the target's default font listing.
+    ///
+    /// # Errors
+    /// As for [`Self::open_docx_source_with_fonts`].
+    pub fn open_docx_source(
+        &self,
+        byte_length: f64,
+        read_at: Function,
+        target: Option<String>,
+        now: Option<String>,
+        mobile: Option<bool>,
+        markup_mode: Option<String>,
+    ) -> Result<JsDocument, JsError> {
+        self.open_docx_source_with_fonts(
+            byte_length,
+            read_at,
+            target,
+            now,
+            mobile,
+            markup_mode,
+            None,
+        )
+    }
+}
+
 #[wasm_bindgen(js_class = Renderer)]
 impl JsRenderer {
     /// Makes a renderer without fonts.
@@ -86,6 +141,8 @@ impl JsRenderer {
     /// pages to reproduce: the target whose ID `target` gives, or the base target without one.
     /// `now`, written as `YYYY-MM-DDTHH:MM:SSZ` with the digits of the local clock, is the date
     /// and time that date fields show; without it they show the results stored in the file.
+    /// `installed_fonts` lists extra family names to treat as installed for this document.
+    /// Supply the font bytes separately with `addFont`.
     ///
     /// # Errors
     ///
@@ -96,17 +153,19 @@ impl JsRenderer {
         clippy::needless_pass_by_value,
         reason = "wasm-bindgen gives an optional JavaScript string only as an owned String"
     )]
-    pub fn open_docx(
+    pub fn open_docx_with_fonts(
         &self,
         docx: &[u8],
         target: Option<String>,
         now: Option<String>,
         markup_mode: Option<String>,
+        installed_fonts: Option<Vec<String>>,
     ) -> Result<JsDocument, JsError> {
-        crate::document::options_with_markup(
+        crate::document::open_options(
             target.as_deref(),
             now.as_deref(),
             markup_mode.as_deref(),
+            installed_fonts,
         )
         .and_then(|options| self.0.open_docx(docx, &options))
         .map(JsDocument)
@@ -126,17 +185,19 @@ impl JsRenderer {
         clippy::needless_pass_by_value,
         reason = "wasm-bindgen gives an optional JavaScript string only as an owned String"
     )]
-    pub fn open_docx_mobile(
+    pub fn open_docx_mobile_with_fonts(
         &self,
         docx: &[u8],
         target: Option<String>,
         now: Option<String>,
         markup_mode: Option<String>,
+        installed_fonts: Option<Vec<String>>,
     ) -> Result<JsDocument, JsError> {
-        crate::document::options_with_markup(
+        crate::document::open_options(
             target.as_deref(),
             now.as_deref(),
             markup_mode.as_deref(),
+            installed_fonts,
         )
         .and_then(|mut options| {
             options.limits = f_office::Limits::mobile();
@@ -176,9 +237,10 @@ impl JsRenderer {
     #[wasm_bindgen(js_name = openDocxSource)]
     #[expect(
         clippy::needless_pass_by_value,
-        reason = "wasm-bindgen passes JS closures and optional strings by value"
+        clippy::too_many_arguments,
+        reason = "wasm-bindgen passes the source and open options as individual JS arguments by value"
     )]
-    pub fn open_docx_source(
+    pub fn open_docx_source_with_fonts(
         &self,
         byte_length: f64,
         read_at: Function,
@@ -186,13 +248,15 @@ impl JsRenderer {
         now: Option<String>,
         mobile: Option<bool>,
         markup_mode: Option<String>,
+        installed_fonts: Option<Vec<String>>,
     ) -> Result<JsDocument, JsError> {
         let len = js_byte_length(byte_length)?;
         let source = Arc::new(JsRandomAccessSource::new(len, read_at));
-        crate::document::options_with_markup(
+        crate::document::open_options(
             target.as_deref(),
             now.as_deref(),
             markup_mode.as_deref(),
+            installed_fonts,
         )
         .and_then(|mut options| {
             if mobile == Some(true) {

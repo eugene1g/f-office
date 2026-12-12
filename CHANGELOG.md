@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Custom fonts (`@f-office/core`)**: `openDocx` and `openDocxSource` now accept `installedFonts` to treat additional font families as installed on the Word target for one document. Supply the font files with `addFont` as before.
+
 ## [0.9.0] - 2026-12-12
 
 ### Added

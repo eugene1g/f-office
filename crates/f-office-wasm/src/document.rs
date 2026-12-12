@@ -657,6 +657,24 @@ pub fn options_with_markup(
     Ok(options)
 }
 
+/// The target's font listing is separate from the renderer's font bytes. Extend it for this
+/// document only, so the next open can reproduce a different machine with the same renderer.
+pub(crate) fn open_options(
+    target: Option<&str>,
+    now: Option<&str>,
+    markup_mode: Option<&str>,
+    installed_fonts: Option<Vec<String>>,
+) -> Result<Options, Error> {
+    let mut options = options_with_markup(target, now, markup_mode)?;
+    if let Some(families) = installed_fonts {
+        options
+            .configuration
+            .install_fonts(families)
+            .map_err(Error::Target)?;
+    }
+    Ok(options)
+}
+
 /// Converts a count for JavaScript, which reads it as an unsigned 32-bit number.
 fn count(len: usize) -> u32 {
     u32::try_from(len).unwrap_or(u32::MAX)
